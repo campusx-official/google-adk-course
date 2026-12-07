@@ -1,6 +1,6 @@
 # Google ADK Course
 
-Example agents built with Google's [Agent Development Kit (ADK)](https://google.github.io/adk-docs/) for the CampusX course. The examples start with a single built-in tool and build up to MCP servers, sessions, state, memory, callbacks and streaming.
+Example agents built with Google's [Agent Development Kit (ADK)](https://google.github.io/adk-docs/) for the CampusX course. The examples start with a single built-in tool and build up to MCP servers, sessions, state, memory, callbacks, streaming and graph workflows.
 
 ## Examples
 
@@ -53,7 +53,17 @@ Example agents built with Google's [Agent Development Kit (ADK)](https://google.
 | --- | --- |
 | `streaming_demo` | Streaming replies piece by piece with `StreamingMode.SSE`, and a streaming tool that sends progress updates while it runs. Includes a terminal script and a Streamlit chat app |
 
-All agents use the `gemini-3.5-flash` model.
+### Graph workflows
+
+| Folder | What it shows |
+| --- | --- |
+| `graph_workflows/maths_workflow` | The simplest graph: three plain Python functions run one after another, with no model |
+| `graph_workflows/city_workflow` | A sequence that mixes agents and functions, and passes values between nodes through state |
+| `graph_workflows/ticket_workflow` | Conditional routing: a classifier picks a category and the ticket goes to the matching support agent |
+| `graph_workflows/feedback_workflow` | Parallel branches: three agents analyse the same feedback at once, and a `JoinNode` combines their results |
+| `graph_workflows/writer_reviewer_workflow` | A loop: a writer revises an article until the reviewer scores it 8 or more, or 3 revisions are reached |
+
+The graph workflows use the `gemini-flash-latest` model. All other agents use `gemini-3.5-flash`.
 
 ## Setup
 
@@ -88,6 +98,8 @@ Some examples need extra keys in the same `.env`:
 | `mcp_agent` | `GITHUB_TOKEN`, a GitHub personal access token |
 | `coding_agent` | `GITHUB_PAT` (optional), a fine-grained GitHub token |
 | `memory_demo` (Memory Bank only) | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `MEMORY_BANK_ID` |
+
+For the graph workflows, the `.env` goes in each workflow folder, for example `graph_workflows/ticket_workflow/.env`. `maths_workflow` doesn't call a model, so it doesn't need one.
 
 For the script-based demos, the `.env` goes in the inner agent folder, for example `state_demo/state_agent/.env` or `streaming_demo/streaming_bot/.env`.
 
@@ -223,3 +235,30 @@ streamlit run app.py        # chat app that streams the reply with st.write_stre
 `run_stream.py` asks for the weather in Delhi and three things to do there, so you see a tool call and a streamed reply. It also has an `ask()` function that waits for the whole reply, for comparison.
 
 In `app.py`, text from the model is streamed into the chat, while tool calls and the tool's progress updates are shown as toasts. Try "What's the weather in Delhi?"
+
+## Graph workflows
+
+The examples in `graph_workflows/` build a `Workflow` out of nodes joined by `edges`, instead of a single agent. A node can be an `Agent` or a plain Python function. Each node gets the previous node's output as `node_input`.
+
+The workflows are one folder deeper than the other examples, so point `adk web` or `adk run` at that folder:
+
+```bash
+adk web graph_workflows                      # pick a workflow from the dropdown
+adk run graph_workflows/maths_workflow
+```
+
+How each workflow is built:
+
+| Workflow | Pattern | How it works |
+| --- | --- | --- |
+| `maths_workflow` | Sequence | `(START, double, add_ten, square)`. Send a number such as `5` and get back `400` |
+| `city_workflow` | Sequence with state | An agent names a random city, a function saves it to state with `Event(state=...)`, another agent writes a fact about it, and a last function reads `city` and `time_info` from state to build a report. The time is fixed at 10:10 AM |
+| `ticket_workflow` | Routing | `ticket_classifier` returns a `Ticket` (`output_schema`). `route_ticket` returns `Event(route=category)`, and the edge `(route_ticket, {"technical": ..., "billing": ..., "general": ...})` sends it to that agent |
+| `feedback_workflow` | Fan-out, fan-in | Three edges from `START` run the sentiment, issue and suggestion agents in parallel. All three lead to a `JoinNode`, which waits for them and passes their outputs to `report_agent` |
+| `writer_reviewer_workflow` | Loop | `reviewer_agent` returns a `Review` with a score from 0 to 10. `route_review` sends it back to `writer_agent` on the `revise` route, counting revisions in state, or on to `display_article` on the `finish` route |
+
+Things to try:
+
+- `ticket_workflow`: "I was charged twice for the GenAI course" (billing) or "The videos won't play on my laptop" (technical)
+- `feedback_workflow`: "The content was great but the videos were too long and the assignments had no solutions"
+- `writer_reviewer_workflow`: a topic such as "Why vector databases matter for RAG"
