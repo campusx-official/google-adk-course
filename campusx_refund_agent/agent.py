@@ -1,4 +1,4 @@
-from google.adk.agents import LlmAgent
+from google.adk.agents import Agent
 
 from .tools import (
     get_refund_policy,
@@ -10,7 +10,7 @@ from .tools import (
 )
 
 
-root_agent = LlmAgent(
+root_agent = Agent(
     name="campusx_refund_agent",
 
     model="gemini-3.5-flash",
