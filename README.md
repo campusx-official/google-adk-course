@@ -1,6 +1,6 @@
 # Google ADK Course
 
-Example agents built with Google's [Agent Development Kit (ADK)](https://google.github.io/adk-docs/) for the CampusX course. The examples start with a single built-in tool and build up to MCP servers, sessions, state, memory, callbacks, streaming and graph workflows.
+Example agents built with Google's [Agent Development Kit (ADK)](https://google.github.io/adk-docs/) for the CampusX course. The examples start with a single built-in tool and build up to MCP servers, sessions, state, memory, callbacks, streaming, graph workflows and multi-agent systems.
 
 ## Examples
 
@@ -63,6 +63,13 @@ Example agents built with Google's [Agent Development Kit (ADK)](https://google.
 | `graph_workflows/feedback_workflow` | Parallel branches: three agents analyse the same feedback at once, and a `JoinNode` combines their results |
 | `graph_workflows/writer_reviewer_workflow` | A loop: a writer revises an article until the reviewer scores it 8 or more, or 3 revisions are reached |
 
+### Collaborative agents
+
+| Folder | What it shows |
+| --- | --- |
+| `collaborative_agents/flat_hierarchy_agent` | A coordinator agent with three specialist `sub_agents` (course, refund, support) that it hands queries to |
+| `collaborative_agents/multi_level_hierarchy_agent` | A three-level tree: the root hands off to an academic or operations coordinator, which hands off to a specialist. Includes a script that walks the tree |
+
 The graph workflows use the `gemini-flash-latest` model. All other agents use `gemini-3.5-flash`.
 
 ## Setup
@@ -100,6 +107,8 @@ Some examples need extra keys in the same `.env`:
 | `memory_demo` (Memory Bank only) | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `MEMORY_BANK_ID` |
 
 For the graph workflows, the `.env` goes in each workflow folder, for example `graph_workflows/ticket_workflow/.env`. `maths_workflow` doesn't call a model, so it doesn't need one.
+
+For the collaborative agents, the `.env` goes in each agent folder, for example `collaborative_agents/flat_hierarchy_agent/.env`.
 
 For the script-based demos, the `.env` goes in the inner agent folder, for example `state_demo/state_agent/.env` or `streaming_demo/streaming_bot/.env`.
 
@@ -262,3 +271,34 @@ Things to try:
 - `ticket_workflow`: "I was charged twice for the GenAI course" (billing) or "The videos won't play on my laptop" (technical)
 - `feedback_workflow`: "The content was great but the videos were too long and the assignments had no solutions"
 - `writer_reviewer_workflow`: a topic such as "Why vector databases matter for RAG"
+
+## Collaborative agents
+
+The examples in `collaborative_agents/` split the work between several agents. An agent passed in another agent's `sub_agents` list becomes its child, and the parent can hand the conversation to a child based on the child's `description`. The agents here have short instructions and no tools, so they only show how the hand-off works.
+
+Like the graph workflows, they are one folder deeper, so point `adk web` or `adk run` at that folder:
+
+```bash
+adk web collaborative_agents
+adk run collaborative_agents/flat_hierarchy_agent
+```
+
+| Agent | Structure |
+| --- | --- |
+| `flat_hierarchy_agent` | `campusx_coordinator` → `course_agent`, `refund_agent`, `support_agent` |
+| `multi_level_hierarchy_agent` | `campusx_coordinator` → `academic_coordinator` (`course_agent`, `career_agent`) and `operations_coordinator` (`refund_agent`, `payment_agent`) |
+
+Things to try: "Which course should I take to get into GenAI?" (course), "I want a refund for the Data Science course" (refund) or "My payment failed twice" (payment, in the multi-level agent). The `adk web` events panel shows which agent answered.
+
+`multi_level_hierarchy_agent/explore_hierarchy.py` doesn't call a model. It builds the tree and shows how to move around it:
+
+- printing the whole tree by following `sub_agents`
+- `find_agent(name)`, which searches only the agent's own subtree and returns `None` if the name isn't there
+- `parent_agent`, which is `None` for the root
+- `root_agent`, the top of the tree from any agent
+
+Run it from inside its folder, since it imports `agent.py` directly:
+
+```bash
+cd collaborative_agents/multi_level_hierarchy_agent && python explore_hierarchy.py
+```

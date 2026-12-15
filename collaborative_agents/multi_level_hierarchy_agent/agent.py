@@ -7,7 +7,10 @@ course_agent = Agent(
     name="course_agent",
     model="gemini-3.5-flash",
     description="Provides course information and recommendations.",
-    instruction="Help students select suitable courses."
+    instruction="Help students select suitable courses.",
+    mode='chat',
+    disallow_transfer_to_parent=True,
+    disallow_transfer_to_peers=True
 )
 
 career_agent = Agent(
